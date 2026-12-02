@@ -23,11 +23,10 @@ sub run {
 
   my $extDbRlsId = $self->getExtDbRlsId($test,$self->getParamValue('genomeExtDbRlsSpec'));
 
-  my $tuningTablePrefix = $self->getTuningTablePrefix($test, $self->getParamValue('organismAbbrev'), $gusConfigFile);
-
   my $gffFile = "${copyToDir}/annotated_transcripts.gff";
 
-  my $cmd = "makeGff.pl --extDbRlsId $extDbRlsId --outputFile ${gffFile}.tmp --tuningTablePrefix $tuningTablePrefix --gusConfigFile $gusConfigFile";
+  # makeGff.pl needs --organismAbbrev to add gene product (description), Name and EC Note
+  my $cmd = "makeGff.pl --extDbRlsId $extDbRlsId --outputFile ${gffFile}.tmp --organismAbbrev $organismAbbrev --gusConfigFile $gusConfigFile";
 
   # sort and remove header lines
   #my $sortGffCmd = "grep -v '^#' ${gffFile}.tmp | LC_ALL=C sort -t $'\t' -k1,1V -k4,4n > $gffFile";
