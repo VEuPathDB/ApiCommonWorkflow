@@ -16,9 +16,17 @@ sub run {
 
   $self->testInputFile('inputFile', "$workflowDataDir/$inputFile");
 
+  # Full path comes straight from stepsShared.prop (productDescriptionSourcesFile) --
+  # see ApiCommonData::Load::Plugin::InsertProductFromTabFile, which fails loudly if
+  # this file has a new assigned_by source that GeneProduct_p.psql/TranscriptProduct_p.psql's
+  # ranking hierarchy doesn't know about yet.
+  my $sourcesFile = $self->getSharedConfig('productDescriptionSourcesFile');
+  $self->testInputFile('sourcesFile', $sourcesFile);
+
   my $args = "--file $workflowDataDir/$inputFile"
     . " --organismAbbrev '$organismAbbrev'"
-    . " --soGusConfigFile '$gusConfigFile'";
+    . " --soGusConfigFile '$gusConfigFile'"
+    . " --sourcesFile '$sourcesFile'";
 
   $self->runPlugin($test, $undo, "ApiCommonData::Load::Plugin::InsertProductFromTabFile", $args);
 }
