@@ -11,9 +11,18 @@ use ApiCommonWorkflow::Main::WorkflowSteps::WorkflowStep;
 # exclusive subgraphs each need (skipIfFile only supports one file per
 # subgraph):
 #
-#   peripheral unchanged            -> skip both (nothing to do)
-#   core changed, peripheral changed -> run full rebuild only
-#   core unchanged, peripheral changed -> run incremental only
+#   core changed (peripheral changed or not) -> run full rebuild only
+#   core unchanged, peripheral unchanged     -> skip both (nothing to do)
+#   core unchanged, peripheral changed       -> run incremental only
+#
+# coreChangedFile is checked first, ahead of peripheralUnchangedFile: once core
+# changes, every peripheral organism's "best hit to core" result is invalid
+# regardless of whether that organism's own proteome changed (orthomclPeripheralWorkflow.xml's
+# own copyPeripheralProteomes step stages the full peripheral proteome set
+# unconditionally, every release, specifically so this case always has something
+# valid to run against), so a core-only change must still force the full rebuild --
+# never fall through to "skip both" just because nothing changed on the peripheral
+# side itself.
 
 sub run {
   my ($self, $test, $undo) = @_;
@@ -31,11 +40,11 @@ sub run {
     $self->runCmd(0, "touch $skipIncrementalFile");
   }
   else {
-    if (-e $peripheralUnchangedFile) {
-      $self->runCmd(0, "touch $skipFullRebuildFile");
+    if (-e $coreChangedFile) {
       $self->runCmd(0, "touch $skipIncrementalFile");
     }
-    elsif (-e $coreChangedFile) {
+    elsif (-e $peripheralUnchangedFile) {
+      $self->runCmd(0, "touch $skipFullRebuildFile");
       $self->runCmd(0, "touch $skipIncrementalFile");
     }
     else {
