@@ -6,10 +6,16 @@
 
     <constant name="nextflowWorkflow">VEuPathDB/orthofinder-nextflow</constant>
 
-    <step name="makeOrthoFinderIncrementalNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalNextflowConfig">
+    <!-- Diff this run's changed/new/removed peripheral organisms against the previous
+         run's stable core+residual groups and assign every reprocessed sequence to
+         whichever existing group it best matches. True leftovers are packaged into
+         residualFastas.tar.gz, the same shape peripheralEntry produces; clustered
+         below by the existing, unmodified residualEntry, just pointed at this run's
+         own tarball instead of peripheralEntry's. -->
+    <step name="makeOrthoFinderIncrementalAssignNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalAssignNextflowConfig">
       <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
-      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/incrementalEntryResults/</paramValue>
-      <paramValue name="configFileName">incrementalEntryNextflow.config</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/</paramValue>
+      <paramValue name="configFileName">incrementalAssignEntryNextflow.config</paramValue>
       <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
       <!-- Filtered by makeIncrementalChangedProteomesDir (in orthomclPeripheralWorkflow.xml)
            down to just the organisms that are actually changed or new this run,
@@ -27,21 +33,14 @@
       <paramValue name="outdatedOrganisms">$$peripheralDir$$/outdated.txt</paramValue>
       <paramValue name="stableGroupsDatabase">$$peripheralDir$$/stableGroupsDatabase.dmnd</paramValue>
       <paramValue name="previousFullProteome">$$peripheralDir$$/previousFullProteome.fasta</paramValue>
-      <paramValue name="cachedCoreBestReps">$$peripheralDir$$/cachedCoreBestReps.txt</paramValue>
-      <paramValue name="cachedResidualBestReps">$$peripheralDir$$/cachedResidualBestReps.txt</paramValue>
-      <paramValue name="cachedCoreStats">$$peripheralDir$$/cachedCoreStats.txt</paramValue>
-      <paramValue name="cachedPeripheralStats">$$peripheralDir$$/cachedPeripheralStats.txt</paramValue>
-      <paramValue name="cachedIntraGroupBlastFile">$$peripheralDir$$/cachedIntraGroupBlastFile.tsv</paramValue>
-      <paramValue name="cachedResidualStats">$$peripheralDir$$/cachedResidualStats.txt</paramValue>
-      <paramValue name="cachedIntraResidualGroupBlastFile">$$peripheralDir$$/cachedIntraResidualGroupBlastFile.tsv</paramValue>
     </step>
 
-    <subgraph name="runOrthoIncrementalNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+    <subgraph name="runOrthoIncrementalAssignNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
       <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
       <paramValue name="projectName">$$projectName$$</paramValue>
       <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
-      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/incrementalEntryNextflow.config</paramValue>
-      <paramValue name="resultDirName">incrementalEntryResults</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">incrementalAssignEntryResults</paramValue>
       <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
       <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
       <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
@@ -49,7 +48,79 @@
       <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
       <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
       <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
-      <depends name="makeOrthoFinderIncrementalNextflowConfig"/>
+      <depends name="makeOrthoFinderIncrementalAssignNextflowConfig"/>
+    </subgraph>
+
+    <!-- Cluster just this run's true leftovers (incrementalAssignEntryResults/
+         residualFastas.tar.gz) via the existing, unmodified residualEntry, same
+         stepClass orthoFinderPeripheral.xml's own residualEntry invocation uses, just
+         pointed at this run's own (small) tarball instead of peripheralEntry's. -->
+    <step name="makeOrthoFinderIncrementalResidualEntryNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderResidualEntryNextflowConfig">
+      <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/</paramValue>
+      <paramValue name="configFileName">incrementalResidualEntryNextflow.config</paramValue>
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="residualFastaDir">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/residualFastas.tar.gz</paramValue>
+      <paramValue name="orthoFinderDiamondOutputFields">qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore</paramValue>
+      <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
+    </step>
+
+    <subgraph name="runOrthoFinderIncrementalResidualEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+      <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
+      <paramValue name="projectName">$$projectName$$</paramValue>
+      <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/incrementalResidualEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">incrementalResidualEntryResults</paramValue>
+      <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
+      <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
+      <paramValue name="isProteomeAnalysis">true</paramValue>
+      <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
+      <depends name="makeOrthoFinderIncrementalResidualEntryNextflowConfig"/>
+    </subgraph>
+
+    <!-- Recompute best representatives and group stats/intra-group blast values for
+         every group that gained or lost a member above. Never reads anything the
+         residual-clustering run (just above) produces, so it only needs to depend on
+         runOrthoIncrementalAssignNextflowOnCluster, not the residual steps; can run
+         in parallel with them. -->
+    <step name="makeOrthoFinderIncrementalTouchedGroupsNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalTouchedGroupsNextflowConfig">
+      <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/</paramValue>
+      <paramValue name="configFileName">incrementalTouchedGroupsEntryNextflow.config</paramValue>
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="updatedStableGroups">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="droppedMemberGroups">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/droppedMemberGroups.txt</paramValue>
+      <paramValue name="groupAssignments">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/newAssignments.txt</paramValue>
+      <paramValue name="changedOrNewProteomesFasta">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/changedOrNewProteomes.fasta</paramValue>
+      <paramValue name="fullProteome">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/fullProteome.fasta</paramValue>
+      <paramValue name="previousFullProteome">$$peripheralDir$$/previousFullProteome.fasta</paramValue>
+      <paramValue name="cachedCoreBestReps">$$peripheralDir$$/cachedCoreBestReps.txt</paramValue>
+      <paramValue name="cachedResidualBestReps">$$peripheralDir$$/cachedResidualBestReps.txt</paramValue>
+      <paramValue name="cachedCoreStats">$$peripheralDir$$/cachedCoreStats.txt</paramValue>
+      <paramValue name="cachedPeripheralStats">$$peripheralDir$$/cachedPeripheralStats.txt</paramValue>
+      <paramValue name="cachedIntraGroupBlastFile">$$peripheralDir$$/cachedIntraGroupBlastFile.tsv</paramValue>
+      <paramValue name="cachedResidualStats">$$peripheralDir$$/cachedResidualStats.txt</paramValue>
+      <paramValue name="cachedIntraResidualGroupBlastFile">$$peripheralDir$$/cachedIntraResidualGroupBlastFile.tsv</paramValue>
+      <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
+    </step>
+
+    <subgraph name="runOrthoIncrementalTouchedGroupsNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+      <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
+      <paramValue name="projectName">$$projectName$$</paramValue>
+      <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">incrementalTouchedGroupsEntryResults</paramValue>
+      <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
+      <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
+      <paramValue name="isProteomeAnalysis">true</paramValue>
+      <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
+      <depends name="makeOrthoFinderIncrementalTouchedGroupsNextflowConfig"/>
     </subgraph>
 
     <!-- updatedStableGroups.txt mixes core+peripheral (OG) and residual (OGR) groups
@@ -62,19 +133,19 @@
          a genuinely comprehensive residual-only file before either the loaders or
          postProcessingEntry's fullGroupFile.txt construction read it. -->
     <step name="filterUpdatedCoreAndPeripheralGroups" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::FilterGroupFileByPrefix">
-      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedStableGroups.txt</paramValue>
-      <paramValue name="outputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
+      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="outputFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
       <paramValue name="prefix">OGR</paramValue>
       <paramValue name="invert">1</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
     </step>
 
     <step name="filterUpdatedResidualGroups" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::FilterGroupFileByPrefix">
-      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedStableGroups.txt</paramValue>
-      <paramValue name="outputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedResidualGroupsOnly.txt</paramValue>
+      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="outputFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedResidualGroupsOnly.txt</paramValue>
       <paramValue name="prefix">OGR</paramValue>
       <paramValue name="invert">0</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
     </step>
 
     <!-- postResidualEntry numbers every brand-new residual group it creates starting
@@ -91,21 +162,21 @@
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/nextResidualBuildVersion.txt</paramValue>
     </step>
 
-    <!-- incrementalEntry's own internal call to residualWorkflow (clustering just the
-         leftover unassigned sequences, X) publishes the exact same residualFasta.fa /
-         Orthogroups.txt / SpeciesIDs.txt / SequenceIDs.txt / blastsFile.txt shape that
-         residualEntry alone produces, so postResidualEntry can run unchanged, just
-         pointed at incrementalEntryResults/ instead of residualEntryResults/. -->
+    <!-- runOrthoFinderIncrementalResidualEntryNextflowOnCluster (above) publishes the
+         exact same residualFasta.fa / Orthogroups.txt / SpeciesIDs.txt / SequenceIDs.txt /
+         blastsFile.txt shape residualEntry alone always produces, so postResidualEntry
+         can run unchanged, just pointed at incrementalResidualEntryResults/ instead of
+         residualEntryResults/. -->
     <step name="makeOrthoFinderIncrementalPostResidualEntryNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderPostResidualEntryNextflowConfig">
       <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
       <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/postResidualEntryResults/</paramValue>
       <paramValue name="configFileName">postResidualEntryNextflow.config</paramValue>
       <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
-      <paramValue name="residualFasta">$$peripheralDir$$/analysisDir/incrementalEntryResults/residualFasta.fa</paramValue>
-      <paramValue name="groupsFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/Orthogroups.txt</paramValue>
-      <paramValue name="speciesMapping">$$peripheralDir$$/analysisDir/incrementalEntryResults/SpeciesIDs.txt</paramValue>
-      <paramValue name="sequenceMapping">$$peripheralDir$$/analysisDir/incrementalEntryResults/SequenceIDs.txt</paramValue>
-      <paramValue name="diamondResultsFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/blastsFile.txt</paramValue>
+      <paramValue name="residualFasta">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/residualFasta.fa</paramValue>
+      <paramValue name="groupsFile">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/Orthogroups.txt</paramValue>
+      <paramValue name="speciesMapping">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/SpeciesIDs.txt</paramValue>
+      <paramValue name="sequenceMapping">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/SequenceIDs.txt</paramValue>
+      <paramValue name="diamondResultsFile">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/blastsFile.txt</paramValue>
       <paramValue name="residualBuildVersionFile">$$peripheralDir$$/analysisDir/nextResidualBuildVersion.txt</paramValue>
       <!-- cachedHighestResidualGroupNumber.txt already holds "highest OGR number used so
            far"; used directly as the offset (offsetResidualGroupIds.pl adds it to
@@ -113,7 +184,7 @@
            lands one past whatever was already used; no separate increment needed here,
            unlike residualBuildVersion). -->
       <paramValue name="residualGroupNumberOffsetFile">$$peripheralDir$$/cachedHighestResidualGroupNumber.txt</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoFinderIncrementalResidualEntryNextflowOnCluster"/>
       <depends name="computeNextResidualBuildVersion"/>
     </step>
 
@@ -144,7 +215,7 @@
          postProcessingEntry's own fullGroupFile.txt construction, which concatenates
          this same file, also sees the comprehensive version, not just the loaders. -->
     <step name="concatenateIncrementalReformattedGroups" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::ConcatenateTwoFiles">
-      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedResidualGroupsOnly.txt</paramValue>
+      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedResidualGroupsOnly.txt</paramValue>
       <paramValue name="inputFile2">$$peripheralDir$$/analysisDir/postResidualEntryResults/reformattedGroups.txt</paramValue>
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/reformattedGroups_combined.txt</paramValue>
       <depends name="filterUpdatedResidualGroups"/>
@@ -159,17 +230,17 @@
 
     <!-- Same gap, same fix, for the residual best-representative fasta: postResidualEntry's
          own bestReps.fasta only covers this run's brand-new residual groups.
-         incrementalWorkflow's own bestReps.fasta (built from mergedResidualBestReps.txt)
-         covers every touched *pre-existing* residual group. postProcessingEntry's
-         mergeCoreAndResidualBestReps builds bestRepsFull.fasta directly from
-         postResidualEntryResults/bestReps.fasta + coreBestReps.fasta, so without this,
-         bestRepsFull.fasta silently drops every pre-existing residual group's
-         representative sequence, touched or not. -->
+         incrementalTouchedGroupsEntry's own bestReps.fasta (built from
+         mergedResidualBestReps.txt) covers every touched *pre-existing* residual group.
+         postProcessingEntry's mergeCoreAndResidualBestReps builds bestRepsFull.fasta
+         directly from postResidualEntryResults/bestReps.fasta + coreBestReps.fasta, so
+         without this, bestRepsFull.fasta silently drops every pre-existing residual
+         group's representative sequence, touched or not. -->
     <step name="concatenateIncrementalResidualBestRepsFasta" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::ConcatenateTwoFiles">
-      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalEntryResults/bestReps.fasta</paramValue>
+      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/bestReps.fasta</paramValue>
       <paramValue name="inputFile2">$$peripheralDir$$/analysisDir/postResidualEntryResults/bestReps.fasta</paramValue>
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/bestReps_combined.fasta</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
       <depends name="runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster"/>
     </step>
 
@@ -179,12 +250,13 @@
       <depends name="concatenateIncrementalResidualBestRepsFasta"/>
     </step>
 
-    <!-- coreAndPeripheralGroups/coreBestRepsFasta/coreAndPeripheralProteome come from
-         incrementalEntry's own outputs rather than peripheralEntryResults/, since the
-         incremental path never runs peripheralEntry. coreAndPeripheralGroups must be the
-         OG-only filtered file (filterUpdatedCoreAndPeripheralGroups, above), NOT raw
-         updatedStableGroups.txt. residualGroups (below) now points at reformattedGroups.txt
-         AFTER copyIncrementalReformattedGroupsForLoaders has already made it comprehensive
+    <!-- coreAndPeripheralGroups/coreBestRepsFasta/coreAndPeripheralProteome/coreGroupFastas
+         come from incrementalAssignEntry's/incrementalTouchedGroupsEntry's own outputs
+         rather than peripheralEntryResults/, since the incremental path never runs
+         peripheralEntry. coreAndPeripheralGroups must be the OG-only filtered file
+         (filterUpdatedCoreAndPeripheralGroups, above), NOT raw updatedStableGroups.txt.
+         residualGroups (below) now points at reformattedGroups.txt AFTER
+         copyIncrementalReformattedGroupsForLoaders has already made it comprehensive
          (every existing residual group, re-extracted from that same updatedStableGroups.txt,
          plus brand-new ones), so combineGroupFiles concatenating raw updatedStableGroups.txt's
          own OGR lines on top would duplicate every existing residual group in fullGroupFile.txt. -->
@@ -193,17 +265,18 @@
       <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/postProcessingEntryResults/</paramValue>
       <paramValue name="configFileName">postProcessingEntryNextflow.config</paramValue>
       <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
-      <paramValue name="residualFasta">$$peripheralDir$$/analysisDir/incrementalEntryResults/residualFasta.fa</paramValue>
+      <paramValue name="residualFasta">$$peripheralDir$$/analysisDir/incrementalResidualEntryResults/residualFasta.fa</paramValue>
       <paramValue name="residualBestRepsFasta">$$peripheralDir$$/analysisDir/postResidualEntryResults/bestReps.fasta</paramValue>
-      <paramValue name="coreBestRepsFasta">$$peripheralDir$$/analysisDir/incrementalEntryResults/coreBestReps.fasta</paramValue>
-      <paramValue name="coreAndPeripheralGroups">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
-      <paramValue name="coreAndPeripheralProteome">$$peripheralDir$$/analysisDir/incrementalEntryResults/fullProteome.fasta</paramValue>
-      <paramValue name="coreGroupFastas">$$peripheralDir$$/analysisDir/incrementalEntryResults/touchedGroupFastas</paramValue>
+      <paramValue name="coreBestRepsFasta">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/coreBestReps.fasta</paramValue>
+      <paramValue name="coreAndPeripheralGroups">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
+      <paramValue name="coreAndPeripheralProteome">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/fullProteome.fasta</paramValue>
+      <paramValue name="coreGroupFastas">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroupFastas</paramValue>
       <paramValue name="residualGroupFastas">$$peripheralDir$$/analysisDir/postResidualEntryResults/residualGroupFastas</paramValue>
       <paramValue name="residualGroups">$$peripheralDir$$/analysisDir/postResidualEntryResults/reformattedGroups.txt</paramValue>
       <paramValue name="oldGroupsFile">$$peripheralDir$$/previousGroups.txt</paramValue>
       <paramValue name="bestRepDiamondOutputFields">qseqid sseqid evalue</paramValue>
       <depends name="runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
       <depends name="filterUpdatedCoreAndPeripheralGroups"/>
       <depends name="copyIncrementalReformattedGroupsForLoaders"/>
       <depends name="copyIncrementalResidualBestRepsFastaForPostProcessing"/>
@@ -232,36 +305,37 @@
          filterUpdatedCoreAndPeripheralGroups (above) already stripped the OGR lines out
          of updatedStableGroups.txt for exactly this. -->
     <step name="copyIncrementalGroupsFileForLoaders" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::CopyDataDirFile">
-      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
+      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedCoreAndPeripheralGroups.txt</paramValue>
       <paramValue name="toFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/GroupsFile.txt</paramValue>
       <depends name="filterUpdatedCoreAndPeripheralGroups"/>
     </step>
 
     <!-- insertOrthogroupCoreStats/insertOrthogroupCorePeripheralStats/insertCoreOrthoGroupBlastValues
          (in the parent graph) expect these files under peripheralEntryResults/ regardless of which
-         rebuild mode ran; incrementalWorkflow already produces the merged (cached-untouched-groups +
-         freshly-recomputed-touched-groups) versions under incrementalEntryResults/. -->
+         rebuild mode ran; incrementalTouchedGroupsEntry already produces the merged
+         (cached-untouched-groups + freshly-recomputed-touched-groups) versions under
+         incrementalTouchedGroupsEntryResults/. -->
     <step name="makePeripheralEntryResultsGroupStatsDir" stepClass="ReFlow::StepClasses::MakeDataDir">
       <paramValue name="dataDir">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupStats</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
     </step>
 
     <step name="copyIncrementalCoreStatsForLoaders" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::CopyDataDirFile">
-      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/groupStats/core_stats.txt</paramValue>
+      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/groupStats/core_stats.txt</paramValue>
       <paramValue name="toFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupStats/core_stats.txt</paramValue>
       <depends name="makePeripheralEntryResultsGroupStatsDir"/>
     </step>
 
     <step name="copyIncrementalPeripheralStatsForLoaders" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::CopyDataDirFile">
-      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/groupStats/peripheral_stats.txt</paramValue>
+      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/groupStats/peripheral_stats.txt</paramValue>
       <paramValue name="toFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupStats/peripheral_stats.txt</paramValue>
       <depends name="makePeripheralEntryResultsGroupStatsDir"/>
     </step>
 
     <step name="copyIncrementalIntraGroupBlastFileForLoaders" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::CopyDataDirFile">
-      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/intraGroupBlastFile.tsv</paramValue>
+      <paramValue name="fromFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/intraGroupBlastFile.tsv</paramValue>
       <paramValue name="toFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/intraGroupBlastFile.tsv</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
     </step>
 
     <!-- insertOrthogroupResidualStats/insertResidualOrthoGroupBlastValues (in the parent
@@ -270,14 +344,15 @@
          postResidualEntry run above only clusters the leftover unassigned (X) sequences,
          so its own residual_stats.txt/intraResidualGroupBlastFile.tsv cover only
          brand-new residual groups; they know nothing about a pre-existing residual
-         group that simply gained a member this run. incrementalWorkflow already computed
-         that piece (cached-untouched-groups + freshly-recomputed-touched-groups) as
-         mergedResidualStats.txt/mergedIntraResidualGroupBlastFile.tsv; combine the two
+         group that simply gained a member this run. incrementalTouchedGroupsEntry already
+         computed that piece (cached-untouched-groups + freshly-recomputed-touched-groups)
+         as mergedResidualStats.txt/mergedIntraResidualGroupBlastFile.tsv; combine the two
          and overwrite postResidualEntryResults' copy so the loaders see the complete set. -->
     <step name="concatenateIncrementalResidualStats" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::ConcatenateTwoFiles">
-      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedResidualStats.txt</paramValue>
+      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedResidualStats.txt</paramValue>
       <paramValue name="inputFile2">$$peripheralDir$$/analysisDir/postResidualEntryResults/groupStats/residual_stats.txt</paramValue>
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/groupStats/residual_stats_combined.txt</paramValue>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
       <depends name="runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster"/>
     </step>
 
@@ -288,9 +363,10 @@
     </step>
 
     <step name="concatenateIncrementalIntraResidualGroupBlastFile" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::ConcatenateTwoFiles">
-      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedIntraResidualGroupBlastFile.tsv</paramValue>
+      <paramValue name="inputFile1">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedIntraResidualGroupBlastFile.tsv</paramValue>
       <paramValue name="inputFile2">$$peripheralDir$$/analysisDir/postResidualEntryResults/intraResidualGroupBlastFile.tsv</paramValue>
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/intraResidualGroupBlastFile_combined.tsv</paramValue>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
       <depends name="runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster"/>
     </step>
 
@@ -313,11 +389,12 @@
          cache-merge logic (mergeByGroupId.pl, mergeBestReps.pl) needs to change;
          only the final, comprehensive copies get renamed. -->
     <step name="computeGroupIdRenameMap" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::ComputeGroupIdRenameMap">
-      <paramValue name="touchedGroups">$$peripheralDir$$/analysisDir/incrementalEntryResults/touchedGroups.txt</paramValue>
+      <paramValue name="touchedGroups">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroups.txt</paramValue>
       <paramValue name="newSubVersionFile">$$peripheralDir$$/analysisDir/nextResidualBuildVersion.txt</paramValue>
-      <paramValue name="updatedStableGroups">$$peripheralDir$$/analysisDir/incrementalEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="updatedStableGroups">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
       <paramValue name="outputFile">$$peripheralDir$$/analysisDir/groupIdRenameMap.tsv</paramValue>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
       <depends name="computeNextResidualBuildVersion"/>
     </step>
 
@@ -439,28 +516,28 @@
       <depends name="runOrthoFinderIncrementalPostProcessingEntryNextflowOnCluster"/>
     </step>
 
-    <!-- mergedCoreBestReps.txt/mergedResidualBestReps.txt are incrementalWorkflow's own
-         cache-merge outputs (cached-untouched-groups + freshly-recomputed-touched-groups,
+    <!-- mergedCoreBestReps.txt/mergedResidualBestReps.txt are incrementalTouchedGroupsEntry's
+         own cache-merge outputs (cached-untouched-groups + freshly-recomputed-touched-groups,
          all still in old-id space); these feed the persistent cache's own
          coreBestReps.txt/residualBestReps.txt below, so a touched group's best-rep entry
          has to carry its new ID or it would be orphaned (unmatchable by either its old or
          new ID) the next time this cache is read back. -->
     <step name="renameGroupIdsMergedCoreBestReps" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::RenameGroupIds">
       <paramValue name="renameMap">$$peripheralDir$$/analysisDir/groupIdRenameMap.tsv</paramValue>
-      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedCoreBestReps.txt</paramValue>
+      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedCoreBestReps.txt</paramValue>
       <paramValue name="format">tsv</paramValue>
       <paramValue name="columns">1</paramValue>
       <depends name="computeGroupIdRenameMap"/>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
     </step>
 
     <step name="renameGroupIdsMergedResidualBestReps" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::RenameGroupIds">
       <paramValue name="renameMap">$$peripheralDir$$/analysisDir/groupIdRenameMap.tsv</paramValue>
-      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedResidualBestReps.txt</paramValue>
+      <paramValue name="inputFile">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedResidualBestReps.txt</paramValue>
       <paramValue name="format">tsv</paramValue>
       <paramValue name="columns">1</paramValue>
       <depends name="computeGroupIdRenameMap"/>
-      <depends name="runOrthoIncrementalNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
     </step>
 
     <!-- Refreshes officialDiamondCache with this run's results. Nothing else
@@ -478,8 +555,8 @@
       <paramValue name="newGroupsFile">$$peripheralDir$$/analysisDir/postProcessingEntryResults/fullGroupFile.txt</paramValue>
       <paramValue name="previousGroups">$$peripheralDir$$/analysisDir/postProcessingEntryResults/previousGroups.txt</paramValue>
       <paramValue name="fullProteomeFile">$$peripheralDir$$/analysisDir/postProcessingEntryResults/fullProteome.fasta</paramValue>
-      <paramValue name="unassignedFastaFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/unassigned.fasta</paramValue>
-      <paramValue name="peripheralsFastaFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/peripherals.fasta</paramValue>
+      <paramValue name="unassignedFastaFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/unassigned.fasta</paramValue>
+      <paramValue name="peripheralsFastaFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/peripherals.fasta</paramValue>
       <paramValue name="groupsFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/GroupsFile.txt</paramValue>
       <paramValue name="coreStatsFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupStats/core_stats.txt</paramValue>
       <paramValue name="peripheralStatsFile">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupStats/peripheral_stats.txt</paramValue>
@@ -488,14 +565,14 @@
       <paramValue name="intraResidualGroupBlastFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/intraResidualGroupBlastFile.tsv</paramValue>
       <paramValue name="reformattedGroupsFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/reformattedGroups.txt</paramValue>
       <paramValue name="buildVersionFile">$$peripheralDir$$/analysisDir/postResidualEntryResults/buildVersion.txt</paramValue>
-      <paramValue name="mergedCoreBestReps">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedCoreBestReps.txt</paramValue>
-      <paramValue name="mergedResidualBestReps">$$peripheralDir$$/analysisDir/incrementalEntryResults/mergedResidualBestReps.txt</paramValue>
+      <paramValue name="mergedCoreBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedCoreBestReps.txt</paramValue>
+      <paramValue name="mergedResidualBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedResidualBestReps.txt</paramValue>
       <paramValue name="narrowResidualBestReps">$$peripheralDir$$/analysisDir/postResidualEntryResults/residualBestReps.txt</paramValue>
       <paramValue name="bestRepsFullFasta">$$peripheralDir$$/analysisDir/postProcessingEntryResults/bestRepsFull.fasta</paramValue>
       <paramValue name="similarGroupsFile">$$peripheralDir$$/analysisDir/postProcessingEntryResults/similar_groups.tsv</paramValue>
       <paramValue name="postProcessingEntryResultsDir">$$peripheralDir$$/analysisDir/postProcessingEntryResults</paramValue>
-      <paramValue name="proteinToOrganismFile">$$peripheralDir$$/analysisDir/incrementalEntryResults/proteinToOrganism.tsv</paramValue>
-      <paramValue name="touchedGroupFastasDir">$$peripheralDir$$/analysisDir/incrementalEntryResults/touchedGroupFastas</paramValue>
+      <paramValue name="proteinToOrganismFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/proteinToOrganism.tsv</paramValue>
+      <paramValue name="touchedGroupFastasDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroupFastas</paramValue>
       <paramValue name="residualGroupFastasDir">$$peripheralDir$$/analysisDir/postResidualEntryResults/residualGroupFastas</paramValue>
       <paramValue name="groupIdRenameMapFile">$$peripheralDir$$/analysisDir/groupIdRenameMap.tsv</paramValue>
       <depends name="computeGroupIdRenameMap"/>
@@ -513,5 +590,118 @@
       <depends name="renameGroupIdsMergedCoreBestReps"/>
       <depends name="renameGroupIdsMergedResidualBestReps"/>
     </step>
+
+    <!-- Peripheral-to-group reassignment: recompute real medoid-based representatives
+         (replacing the production heuristic's summed-e-value-exponent pick) and move a
+         peripheral-origin protein to a better-fitting group when it clears a configurable
+         improvement threshold, scoped to just this run's touched groups. Deliberately NOT
+         wired into the loaders/cache above; its output (newGroupFile.txt, reassignments.tsv,
+         centroidComparison.tsv under reassignmentApplyEntryResults/) is left as an inspectable,
+         human-reviewable artifact for now, same as every other entry's results (already cached
+         automatically by copyNextflowResultsToCache in runOrthoNextflowOnCluster.xml). Promoting
+         it to replace what the loaders above actually load into the database is a deliberate
+         follow-up decision, not made here. -->
+    <step name="makeOrthoFinderReassignmentCentroidNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderReassignmentCentroidNextflowConfig">
+      <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/reassignmentCentroidEntryResults/</paramValue>
+      <paramValue name="configFileName">reassignmentCentroidEntryNextflow.config</paramValue>
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="coreGroupFastasDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroupFastas</paramValue>
+      <paramValue name="coreBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedCoreBestReps.txt</paramValue>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
+    </step>
+
+    <subgraph name="runOrthoFinderReassignmentCentroidEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+      <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
+      <paramValue name="projectName">$$projectName$$</paramValue>
+      <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/reassignmentCentroidEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">reassignmentCentroidEntryResults</paramValue>
+      <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
+      <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
+      <paramValue name="isProteomeAnalysis">true</paramValue>
+      <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
+      <depends name="makeOrthoFinderReassignmentCentroidNextflowConfig"/>
+    </subgraph>
+
+    <step name="makeOrthoFinderReassignmentDistanceNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderReassignmentDistanceNextflowConfig">
+      <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryResults/</paramValue>
+      <paramValue name="configFileName">reassignmentDistanceEntryNextflow.config</paramValue>
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="coreGroupFastasDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroupFastas</paramValue>
+      <!-- Left empty (incremental path): touched core/peripheral and residual groups'
+           fastas are already mixed together in coreGroupFastasDir above, so there's no
+           separate residual directory to pass; see MakeOrthoFinderReassignmentDistanceNextflowConfig.pm. -->
+      <paramValue name="residualGroupFastasDir"></paramValue>
+      <paramValue name="newCoreBestReps">$$peripheralDir$$/analysisDir/reassignmentCentroidEntryResults/newCoreBestReps.txt</paramValue>
+      <paramValue name="residualBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedResidualBestReps.txt</paramValue>
+      <paramValue name="fullGroupFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="fullProteome">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/fullProteome.fasta</paramValue>
+      <paramValue name="touchedGroups">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroups.txt</paramValue>
+      <!-- Movable-protein manifests and old-distance baseline: the real
+           accumulated-across-every-run versions of these are a persistent-cache
+           concern, not something this entry manages itself; reuse the full-rebuild's
+           own cached copies. -->
+      <paramValue name="peripheralFasta">$$peripheralDir$$/peripherals.fasta</paramValue>
+      <paramValue name="residualFasta">$$peripheralDir$$/residuals.fasta</paramValue>
+      <paramValue name="intraGroupBlastFile">$$peripheralDir$$/cachedIntraGroupBlastFile.tsv</paramValue>
+      <paramValue name="intraResidualGroupBlastFile">$$peripheralDir$$/cachedIntraResidualGroupBlastFile.tsv</paramValue>
+      <depends name="runOrthoFinderReassignmentCentroidEntryNextflowOnCluster"/>
+      <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
+    </step>
+
+    <subgraph name="runOrthoFinderReassignmentDistanceEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+      <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
+      <paramValue name="projectName">$$projectName$$</paramValue>
+      <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">reassignmentDistanceEntryResults</paramValue>
+      <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
+      <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
+      <paramValue name="isProteomeAnalysis">true</paramValue>
+      <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
+      <depends name="makeOrthoFinderReassignmentDistanceNextflowConfig"/>
+    </subgraph>
+
+    <step name="makeOrthoFinderReassignmentApplyNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderReassignmentApplyNextflowConfig">
+      <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
+      <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/reassignmentApplyEntryResults/</paramValue>
+      <paramValue name="configFileName">reassignmentApplyEntryNextflow.config</paramValue>
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="flaggedProteins">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryResults/flaggedProteins.tsv</paramValue>
+      <paramValue name="newBestRepsFullFasta">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryResults/newBestRepsFull.fasta</paramValue>
+      <paramValue name="newCoreBestReps">$$peripheralDir$$/analysisDir/reassignmentCentroidEntryResults/newCoreBestReps.txt</paramValue>
+      <paramValue name="centroidsTsv">$$peripheralDir$$/analysisDir/reassignmentCentroidEntryResults/centroids.tsv</paramValue>
+      <paramValue name="oldDistanceStats">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryResults/oldDistanceStats.txt</paramValue>
+      <paramValue name="newDistanceStats">$$peripheralDir$$/analysisDir/reassignmentDistanceEntryResults/newDistanceStats.txt</paramValue>
+      <paramValue name="fullGroupFile">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/updatedStableGroups.txt</paramValue>
+      <paramValue name="fullProteome">$$peripheralDir$$/analysisDir/incrementalAssignEntryResults/fullProteome.fasta</paramValue>
+      <paramValue name="coreBestReps">$$peripheralDir$$/cachedCoreBestReps.txt</paramValue>
+      <paramValue name="residualBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedResidualBestReps.txt</paramValue>
+      <depends name="runOrthoFinderReassignmentDistanceEntryNextflowOnCluster"/>
+    </step>
+
+    <subgraph name="runOrthoFinderReassignmentApplyEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
+      <paramValue name="gusConfigFile">$$projectName$$/$$projectName$$_gus.config</paramValue>
+      <paramValue name="projectName">$$projectName$$</paramValue>
+      <paramValue name="parentDataDir">$$peripheralDir$$</paramValue>
+      <paramValue name="nextflowConfigFile">$$peripheralDir$$/analysisDir/reassignmentApplyEntryNextflow.config</paramValue>
+      <paramValue name="resultDirName">reassignmentApplyEntryResults</paramValue>
+      <paramValue name="ngsSamplesNextflowConfigFile"></paramValue>
+      <paramValue name="organismAbbrev"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="genomeSpec">$$projectName$$|peripheralGroups</paramValue> <!-- Using for correct naming of preprocessed data cache -->
+      <paramValue name="isProteomeAnalysis">true</paramValue>
+      <paramValue name="datasetSpec"></paramValue> <!-- Not neccessary for ortho -->
+      <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
+      <paramValue name="nextflowWorkflow">$$nextflowWorkflow$$</paramValue>
+      <depends name="makeOrthoFinderReassignmentApplyNextflowConfig"/>
+    </subgraph>
 
 </workflowGraph>

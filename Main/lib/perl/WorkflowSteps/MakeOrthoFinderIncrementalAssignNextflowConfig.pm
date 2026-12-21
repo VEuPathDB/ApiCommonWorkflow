@@ -1,4 +1,4 @@
-package ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalNextflowConfig;
+package ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalAssignNextflowConfig;
 
 @ISA = (ApiCommonWorkflow::Main::WorkflowSteps::WorkflowStep);
 
@@ -17,13 +17,6 @@ sub run {
   my $outdatedOrganisms = $self->getParamValue("outdatedOrganisms");
   my $stableGroupsDatabase = $self->getParamValue("stableGroupsDatabase");
   my $previousFullProteome = $self->getParamValue("previousFullProteome");
-  my $cachedCoreBestReps = $self->getParamValue("cachedCoreBestReps");
-  my $cachedResidualBestReps = $self->getParamValue("cachedResidualBestReps");
-  my $cachedCoreStats = $self->getParamValue("cachedCoreStats");
-  my $cachedPeripheralStats = $self->getParamValue("cachedPeripheralStats");
-  my $cachedIntraGroupBlastFile = $self->getParamValue("cachedIntraGroupBlastFile");
-  my $cachedResidualStats = $self->getParamValue("cachedResidualStats");
-  my $cachedIntraResidualGroupBlastFile = $self->getParamValue("cachedIntraResidualGroupBlastFile");
 
   my $buildVersion = $self->getSharedConfig("buildVersion");
 
@@ -39,13 +32,6 @@ sub run {
   my $outdatedOrganismsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $outdatedOrganisms);
   my $stableGroupsDatabaseInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $stableGroupsDatabase);
   my $previousFullProteomeInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $previousFullProteome);
-  my $cachedCoreBestRepsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedCoreBestReps);
-  my $cachedResidualBestRepsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedResidualBestReps);
-  my $cachedCoreStatsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedCoreStats);
-  my $cachedPeripheralStatsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedPeripheralStats);
-  my $cachedIntraGroupBlastFileInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedIntraGroupBlastFile);
-  my $cachedResidualStatsInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedResidualStats);
-  my $cachedIntraResidualGroupBlastFileInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $cachedIntraResidualGroupBlastFile);
   my $resultsDirectoryInNextflowWorkingDirOnCluster = $self->relativePathToNextflowClusterPath($workingDirRelativePath, $resultsDirectory);
 
   my $executor = $self->getClusterExecutor();
@@ -60,7 +46,7 @@ sub run {
     print F
 "
 params {
-    entry = \"incrementalEntry\"
+    entry = \"incrementalAssignEntry\"
     outputDir = \"$resultsDirectoryInNextflowWorkingDirOnCluster\"
     changedOrNewProteomes = \"$changedOrNewProteomesInNextflowWorkingDirOnCluster\"
     fullGroupFile = \"$fullGroupFileInNextflowWorkingDirOnCluster\"
@@ -69,13 +55,6 @@ params {
     outdatedOrganisms = \"$outdatedOrganismsInNextflowWorkingDirOnCluster\"
     stableGroupsDatabase = \"$stableGroupsDatabaseInNextflowWorkingDirOnCluster\"
     previousFullProteome = \"$previousFullProteomeInNextflowWorkingDirOnCluster\"
-    cachedCoreBestReps = \"$cachedCoreBestRepsInNextflowWorkingDirOnCluster\"
-    cachedResidualBestReps = \"$cachedResidualBestRepsInNextflowWorkingDirOnCluster\"
-    cachedCoreStats = \"$cachedCoreStatsInNextflowWorkingDirOnCluster\"
-    cachedPeripheralStats = \"$cachedPeripheralStatsInNextflowWorkingDirOnCluster\"
-    cachedIntraGroupBlastFile = \"$cachedIntraGroupBlastFileInNextflowWorkingDirOnCluster\"
-    cachedResidualStats = \"$cachedResidualStatsInNextflowWorkingDirOnCluster\"
-    cachedIntraResidualGroupBlastFile = \"$cachedIntraResidualGroupBlastFileInNextflowWorkingDirOnCluster\"
     buildVersion = $buildVersion
     orthoFinderDiamondOutputFields = \"qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore\"
 }
@@ -90,14 +69,6 @@ process {
       (task.attempt > 1 && task.exitStatus in 130..140)
         ? \'-M 20000 -R \"rusage [mem=20000] span[hosts=1]\"\'
         : \'-M 25000 -R \"rusage [mem=25000] span[hosts=1]\"\'
-    }
-  }
-  withName: \'selfDiamondGroup\' {
-    errorStrategy = { task.exitStatus in 130..140 ? \'retry\' : \'finish\' }
-    clusterOptions = {
-      (task.attempt > 1 && task.exitStatus in 130..140)
-        ? \'-M 30000 -R \"rusage [mem=30000] span[hosts=1]\"\'
-        : \'-M 35000 -R \"rusage [mem=35000] span[hosts=1]\"\'
     }
   }
 }
