@@ -608,7 +608,18 @@
       <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
       <paramValue name="coreGroupFastasDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/touchedGroupFastas</paramValue>
       <paramValue name="coreBestReps">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/mergedCoreBestReps.txt</paramValue>
+      <!-- Depends on the full chain finishing, not just touchedGroupsEntry: every
+           runOrthoNextflowOnCluster.xml subgraph's copyToCluster copies the entire shared
+           $$peripheralDir$$ to the same deterministic remote path and deleteFromCluster
+           later removes it, so at most one of these subgraphs can be in flight for this
+           peripheralDir at a time. runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster
+           and runOrthoFinderIncrementalPostProcessingEntryNextflowOnCluster both run after/
+           alongside touchedGroupsEntry on this same peripheralDir, so this must wait for them
+           too or risk racing on the same remote directory (see the analogous fix in
+           orthoFinderPeripheral.xml's makeOrthoFinderReassignmentCentroidNextflowConfig). -->
       <depends name="runOrthoIncrementalTouchedGroupsNextflowOnCluster"/>
+      <depends name="runOrthoFinderIncrementalPostResidualEntryNextflowOnCluster"/>
+      <depends name="runOrthoFinderIncrementalPostProcessingEntryNextflowOnCluster"/>
     </step>
 
     <subgraph name="runOrthoFinderReassignmentCentroidEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">

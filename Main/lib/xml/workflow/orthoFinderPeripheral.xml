@@ -155,7 +155,14 @@
     <paramValue name="analysisDir">$$peripheralDir$$/analysisDir</paramValue>
     <paramValue name="coreGroupFastasDir">$$peripheralDir$$/analysisDir/peripheralEntryResults/groupFastas</paramValue>
     <paramValue name="coreBestReps">$$peripheralDir$$/analysisDir/peripheralEntryResults/coreBestReps.txt</paramValue>
-    <depends name="runOrthoFinderPeripheralEntryNextflowOnCluster"/>
+    <!-- Depends on the full chain finishing, not just peripheralEntry: every
+         runOrthoNextflowOnCluster.xml subgraph's copyToCluster copies the entire shared
+         $$peripheralDir$$ to the same deterministic remote path and deleteFromCluster
+         later removes it, so at most one of these subgraphs can be in flight for this
+         peripheralDir at a time. Depending on peripheralEntry alone let WDK schedule this
+         copyToCluster concurrently with postResidualEntry/postProcessingEntry's, racing
+         on the same remote directory. -->
+    <depends name="runOrthoFinderPostProcessingEntryNextflowOnCluster"/>
   </step>
 
   <subgraph name="runOrthoFinderReassignmentCentroidEntryNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
