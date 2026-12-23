@@ -83,9 +83,13 @@
 
     <!-- Recompute best representatives and group stats/intra-group blast values for
          every group that gained or lost a member above. Never reads anything the
-         residual-clustering run (just above) produces, so it only needs to depend on
-         runOrthoIncrementalAssignNextflowOnCluster, not the residual steps; can run
-         in parallel with them. -->
+         residual-clustering run (just above) produces; data-wise this only needs
+         runOrthoIncrementalAssignNextflowOnCluster, but every runOrthoNextflowOnCluster.xml
+         subgraph's copyToCluster copies the entire shared $$peripheralDir$$ to the same
+         deterministic remote path and deleteFromCluster removes it at the end, so at most
+         one such subgraph can be in flight for this peripheralDir at a time. Depends on
+         runOrthoFinderIncrementalResidualEntryNextflowOnCluster too, purely to serialize
+         against that shared remote directory, not because it reads its output. -->
     <step name="makeOrthoFinderIncrementalTouchedGroupsNextflowConfig" stepClass="ApiCommonWorkflow::Main::WorkflowSteps::MakeOrthoFinderIncrementalTouchedGroupsNextflowConfig">
       <paramValue name="workingDirRelativePath">$$peripheralDir$$</paramValue>
       <paramValue name="clusterResultDir">$$peripheralDir$$/analysisDir/incrementalTouchedGroupsEntryResults/</paramValue>
@@ -105,6 +109,7 @@
       <paramValue name="cachedResidualStats">$$peripheralDir$$/cachedResidualStats.txt</paramValue>
       <paramValue name="cachedIntraResidualGroupBlastFile">$$peripheralDir$$/cachedIntraResidualGroupBlastFile.tsv</paramValue>
       <depends name="runOrthoIncrementalAssignNextflowOnCluster"/>
+      <depends name="runOrthoFinderIncrementalResidualEntryNextflowOnCluster"/>
     </step>
 
     <subgraph name="runOrthoIncrementalTouchedGroupsNextflowOnCluster" xmlFile="runOrthoNextflowOnCluster.xml">
